@@ -1,92 +1,254 @@
 # Route 4 — Wi-Fi RSSI-Based Human Presence Sensing
 
-## Project purpose
-Route 4 is an experimental prototype investigating whether changes in Wi-Fi received signal strength (RSSI) can indicate possible human presence or movement in a room. The router broadcasts Wi-Fi signals, an ESP32 scans the router and measures RSSI, and a Windows laptop receives, stores and displays the readings.
+An experimental RF sensing prototype investigating how 2.4 GHz Wi-Fi Received Signal Strength Indicator (RSSI) fluctuations reflect human presence and movement across a wireless link.
 
-This is an experiment, not a proven commercial or safety-grade presence detector.
+A 2.4 GHz Wi-Fi router acts as the RF transmitter, an ESP32 microcontroller scans the router's beacon frames (optionally using custom/FEKO-designed transmit and receive antennas), and a Python desktop application parses, logs, analyzes, and visualizes the signal in real time.
 
-## System operation
-1. The router broadcasts its 2.4 GHz Wi-Fi network.
-2. The ESP32 scans nearby Wi-Fi access points and reads RSSI for the target router.
-3. The ESP32 sends readings to the laptop over USB serial.
-4. Python software receives and parses the readings.
-5. The software saves measurements to CSV and displays a live graph.
-6. The team compares empty-room measurements with occupied-room or movement measurements.
+> **Scientific Note:** Multipath reflections, body shadowing, interference, and router behavior can make RSSI either rise or fall. This system flags statistically significant signal deviations (`POSSIBLE_CHANGE`) for experimental evaluation rather than safety-grade presence confirmation.
 
-**Connections:** Router to ESP32 is wireless. ESP32 to laptop is USB. The ESP32 does not need to join the router's network or know its password for passive scanning. The laptop does not need to connect to the router for this basic setup.
+---
 
-## Team responsibilities and ownership
+## System Architecture
 
-| Member | Role | Files / ownership | Expected delivery |
-|---|---|---|---|
-| Menna | ESP32 Firmware Developer | `firmware/esp32_wifi_scanner/` | Tested firmware, router discovery and RSSI serial records |
-| Yousef | Data Acquisition Developer | `python/serial_reader.py`, `python/data_logger.py` | Serial reading, parsing and timestamped CSV logging |
-| Tasneem | Signal Analysis & Visualization Developer | `python/visualizer.py` | Live RSSI graph, baseline comparison and documented analysis |
-| Mostafa | Integration & Testing Lead | `README.md`, `docs/`, `tests/README.md`; coordinate `python/main.py` integration | Complete pipeline, experiments, test evidence and final demonstration |
+```text
+[2.4 GHz Wi-Fi Router]  ~~~ Wireless RF Link ~~~>  [ESP32 Wi-Fi Scanner]
+     (Tx Antenna)          (LoS / Multipath)           (Rx Antenna)
+                                                            │
+                                                USB Serial (115200 baud)
+                                       DATA,<ms>,"<ssid>","<bssid>",<ch>,<rssi>
+                                                            │ok
+                                                            ▼
+                                              ┌───────────────────────────┐
+                                              │     python/main.py        │
+                                              ├───────────────────────────┤
+                                              │ 1. serial_reader.py       │
+                                              │ 2. visualizer.py (Live UI)│
+                                              │ 3. data_logger.py (CSV)   │
+                                              └───────────────────────────┘
+```
 
-Each member must read their detailed assignment in `docs/`.
+1. **RF Source:** A 2.4 GHz router broadcasts standard Wi-Fi beacon frames (the ESP32 does **not** need the Wi-Fi password or internet access).
+2. **ESP32 Receiver:** Discovers the target router, locks onto its 2.4 GHz channel for fast scanning (~2.5–3 readings/sec), and streams structured `DATA,...` lines over USB serial.
+3. **Python Pipeline:** Validates serial records, calibrates an empty-room baseline, flags `STABLE` vs. `POSSIBLE_CHANGE` states on a live dark-themed dashboard, and logs timestamped rows to Excel-ready CSV files in `data/`.
 
-## Shared serial data contract
-Member 1 produces this exact record; Member 2 parses it:
+---
 
+## Repository Structure
+
+```text
+route4-wifi-presence-sensing/
+├── README.md                                  # Project overview & execution guide
+├── requirements.txt                           # Python package dependencies
+├── .gitignore                                 # Git ignore rules
+│
+├── firmware/
+│   └── esp32_wifi_scanner/
+│       └── esp32_wifi_scanner.ino             # ESP32 Arduino sketch (fast channel-locking scanner)
+│
+├── python/
+│   ├── main.py                                # Integrated CLI & live application entry point
+│   ├── serial_reader.py                       # USB serial reader & DATA contract parser
+│   ├── data_logger.py                         # Timestamped UTF-8-BOM CSV logger
+│   └── visualizer.py                          # BaselineTracker & live Matplotlib dashboard
+│
+├── data/
+│   ├── .gitkeep
+│   └── example_session_simulated.csv          # Sample CSV output
+│
+├── docs/
+│   ├── MEMBER_1_FIRMWARE.md                   # Firmware specification (Menna)
+│   ├── MEMBER_2_DATA_ACQUISITION.md           # Serial & CSV specification (Yousef)
+│   ├── MEMBER_3_ANALYSIS_VISUALIZATION.md     # Signal analysis & visualization spec (Tasneem)
+│   └── MEMBER_4_INTEGRATION_TESTING.md        # Integration & experimental lead spec (Mostafa)
+│
+└── tests/
+    ├── README.md                              # Test documentation
+    ├── test_data_acquisition.py               # Parser, serial reader & CSV logger unit tests
+    └── test_integration.py                    # End-to-end pipeline & visualizer tests
+```
+
+---
+
+## Prerequisites & Installation
+
+### Hardware (for Live Mode)
+- **Wi-Fi RF Source:** Any 2.4 GHz Wi-Fi router (e.g., TE Data router) or mobile hotspot configured to 2.4 GHz.
+- **Receiver:** ESP32 development board (e.g., ESP32-WROOM-32 / DevKit V1) + data-capable USB cable.
+- **Host PC:** Windows (or Linux/macOS) laptop with Python 3.9+ and USB-UART drivers (`CP210x` or `CH340`) installed.
+
+### Python Setup
+Open a terminal in the project root folder and install the dependencies:
+
+```powershell
+# 1. Create and activate a virtual environment (recommended)
+python -m venv .venv
+.venv\Scripts\activate
+
+# 2. Install required packages
+pip install -r requirements.txt
+```
+
+---
+
+## How to Run the Project
+
+### Mode 1: Simulation Mode (Test Immediately Without ESP32)
+
+You can test the entire pipeline (calibration, live graph, change detection, and CSV recording) without connecting any hardware:
+
+```powershell
+# Launch live real-time graph with simulated Wi-Fi readings
+python python/main.py --simulate
+```
+
+For a quick headless console test (no plot window, stops automatically after 10 seconds):
+
+```powershell
+python python/main.py --simulate --no-plot --duration 10 --label EMPTY
+```
+
+---
+
+### Mode 2: Live Hardware Mode (Router + ESP32)
+
+#### Step 1 — Prepare the 2.4 GHz Router
+1. Power on the router and confirm its **2.4 GHz** band is enabled (standard ESP32 boards do not scan 5 GHz).
+2. *(Recommended)* In the router admin page (e.g., `192.168.1.1`), set the Wi-Fi channel to a **fixed channel** (`1`, `6`, or `11`) instead of `Auto` so channel hopping does not disturb RSSI measurements.
+
+#### Step 2 — Flash the ESP32 Firmware
+1. Open [`firmware/esp32_wifi_scanner/esp32_wifi_scanner.ino`](firmware/esp32_wifi_scanner/esp32_wifi_scanner.ino) in **Arduino IDE**.
+2. Edit line 4 to set your router's exact 2.4 GHz Wi-Fi name (`SSID`):
+   ```cpp
+   const char* targetSSID = "Your_2.4GHz_Router_SSID";
+   ```
+   *(Optional)* Set `targetBSSID` if you have multiple access points with the same SSID, or leave it `""` to match by SSID automatically.
+3. Select **Board:** `ESP32 Dev Module`, choose the ESP32 **Port**, and click **Upload**.
+4. Optional check: Open Arduino **Serial Monitor** at **`115200` baud** and verify lines like:
+   ```text
+   ESP32 Started
+   DATA,1840,"Your_2.4GHz_Router_SSID","AA:BB:CC:DD:EE:FF",6,-54
+   ```
+5. **Important:** **Close the Arduino Serial Monitor** before running Python so the COM port is not locked!
+
+#### Step 3 — Run the Python Application
+Check available serial ports if needed:
+```powershell
+python python/serial_reader.py --list
+```
+
+Start the live monitoring dashboard and CSV logger (auto-detects the ESP32 USB port if only one is connected, or pass `--port` explicitly):
+```powershell
+python python/main.py --port COM5 --label EMPTY
+```
+
+To stop a session cleanly, **close the plot window** or press **`Ctrl+C`** in the terminal. A full session summary (record count, baseline, min/max/mean RSSI, and saved CSV file path) will print automatically.
+
+---
+
+## Command-Line Options (`python/main.py`)
+
+| Flag | Default | Description |
+|---|---|---|
+| `--port <COMx>` | Auto-detect | Serial port of the ESP32 (e.g., `COM3`, `COM5`, `/dev/ttyUSB0`). |
+| `--baud <INT>` | `115200` | UART baud rate matching `Serial.begin(115200)` in firmware. |
+| `--label <STR>` | `EMPTY` | Ground-truth session tag saved to CSV & filename (`EMPTY`, `OCCUPIED_STILL`, `MOVEMENT`, or custom tag). |
+| `--calibrate <N>` | `15` | Number of initial samples used to compute the empty-room baseline. |
+| `--bssid <MAC>` | None | Keep readings only from this router MAC address (`AA:BB:CC:DD:EE:FF`). |
+| `--simulate` / `--mock` | Off | Use built-in synthetic RSSI generator instead of a physical ESP32. |
+| `--no-plot` | Off | Run in headless terminal mode (logs CSV and prints status without GUI). |
+| `--duration <SEC>` | Unlimited | Automatically stop recording after `<SEC>` seconds. |
+| `--max-records <N>` | Unlimited | Automatically stop recording after `<N>` valid readings. |
+| `--out <PATH>` | `data/<label>_<UTC>.csv` | Custom output path for the recorded CSV file (never overwrites existing files). |
+
+### Standalone Module Utilities
+Each Python module can also be run independently for debugging:
+- **Serial inspection only:** `python python/serial_reader.py --port COM5 --count 10`
+- **Headless CSV logger only:** `python python/data_logger.py --port COM5 --label EMPTY --duration 30`
+- **Standalone UI demo:** `python python/visualizer.py`
+
+---
+
+## How Detection & Experimental Labeling Work
+
+### Automatic Signal Status Detection
+Detection depends **solely on incoming RSSI values** (it never uses `--label` to make decisions):
+1. **`CALIBRATING (k/N)`:** Collects the first `N` samples (default `15` — keep the room empty and stationary during these first few seconds) to compute baseline mean $\mu$ and standard deviation $\sigma$.
+2. **`STABLE`:** Current reading stays within $\mu \pm \text{threshold}$, where $\text{threshold} = \max(2\sigma,\; 1.5\text{ dB})$.
+3. **`POSSIBLE_CHANGE`:** Current reading deviates beyond $\mu \pm \text{threshold}$, indicating a signal perturbation.
+
+### Why `--label` Exists (Ground Truth)
+Passing `--label` tags the output CSV file with the **actual physical test condition** so you can evaluate false-alarm rates and detection rates afterward:
+1. **Empty Room Baseline Trial:**
+   ```powershell
+   python python/main.py --port COM5 --label EMPTY --duration 60
+   ```
+2. **Occupied Stationary Trial:**
+   ```powershell
+   python python/main.py --port COM5 --label OCCUPIED_STILL --duration 60
+   ```
+3. **Human Movement / LoS Crossing Trial:**
+   ```powershell
+   python python/main.py --port COM5 --label MOVEMENT --duration 60
+   ```
+
+> Keep router and ESP32 positions, heights (~1.0–1.2 m), and antenna orientations fixed across all comparison runs.
+
+---
+
+## Shared Data Formats
+
+### 1. ESP32-to-Python Serial Contract (`115200` baud)
 ```text
 DATA,<esp32_millis>,"<ssid>","<bssid>",<channel>,<rssi>
 ```
-
 Example:
-
 ```text
 DATA,12345,"LabRouter","AA:BB:CC:DD:EE:FF",6,-57
 ```
 
-Fields: ESP32 uptime in milliseconds, SSID, BSSID, Wi-Fi channel and RSSI in dBm. Do not change field order or meaning without agreement between Members 1, 2 and 4. Initial baud rate: 115200.
+### 2. Logged CSV Output (`data/<label>_<YYYYMMDD_HHMMSS>.csv`)
+Encoded in `UTF-8 with BOM` so Microsoft Excel opens all characters cleanly:
 
-## Three-day plan
+| Column | Example | Description |
+|---|---|---|
+| `timestamp_utc` | `2026-11-29T19:47:45.815Z` | Host UTC timestamp (ISO 8601 with milliseconds) |
+| `esp32_millis` | `12345` | ESP32 uptime in milliseconds |
+| `ssid` | `LabRouter` | Router 2.4 GHz network name |
+| `bssid` | `AA:BB:CC:DD:EE:FF` | Router MAC address |
+| `channel` | `6` | 2.4 GHz Wi-Fi channel (`1`–`14`) |
+| `rssi_dbm` | `-57` | Measured signal strength in dBm |
+| `baseline_dbm` | `-55.4` | Calibrated baseline mean in dBm (blank while calibrating) |
+| `status` | `STABLE` | `CALIBRATING (k/N)`, `STABLE`, or `POSSIBLE_CHANGE` |
+| `session_label` | `EMPTY` | Ground-truth condition label supplied via `--label` |
 
-### Day 1 — Independent development
-- Menna: compile and start testing the ESP32 scanner.
-- Yousef: implement parsing and CSV logging using sample records.
-- Tasneem: build graph and analysis using simulated readings.
-- Mostafa: prepare repository, confirm hardware details, agree on the data format and check progress.
-**Checkpoint:** each member demonstrates independent progress. Members 2 and 3 must not wait for the physical ESP32.
+---
 
-### Day 2 — Integration
-- Test Member 1 firmware on the real ESP32.
-- Confirm router detection and valid serial output.
-- Connect Member 2's reader and logger to real data.
-- Connect parsed readings to Member 3's graph.
-- Check the complete pipeline and fix interface issues.
-**Checkpoint:** real readings appear live and are saved to CSV.
+## Running Automated Tests
 
-### Day 3 — Experiments and demonstration
-- Record empty-room readings.
-- Record occupied-still and/or movement readings.
-- Repeat conditions where time allows.
-- Compare graphs and measurements.
-- Document results, limitations and unresolved issues.
-- Prepare final demonstration and report.
-**Checkpoint:** team demonstrates the complete prototype and explains what the data supports.
+Run the full unit and integration test suite (28 tests covering serial parsing, malformed input resilience, disconnect recovery, Excel CSV output, baseline calibration, and live `main.py` integration):
 
-## Experimental rules
-Keep router and ESP32 positions and orientations fixed during comparison sessions. Record room layout, approximate distance, SSID/BSSID, channel, test condition, session time and unusual environmental changes. Suggested labels: `EMPTY`, `OCCUPIED_STILL`, `MOVEMENT`.
+```powershell
+python -m unittest discover -s tests -p "test_*.py" -v
+```
 
-Do not assume a person always makes RSSI decrease. Reflections, multipath, interference, router behavior and other environmental changes can make RSSI rise or fall.
+---
 
-## Git collaboration
-- Each member mainly edits their assigned files.
-- Use a separate branch per member.
-- Commit small, understandable changes.
-- Push the branch and open a Pull Request for review.
-- Discuss changes to shared interfaces before making them.
-- Member 4 integrates continuously rather than waiting until Day 3.
+## Troubleshooting
 
-Suggested branches: `Menna/firmware`, `Yousef/data-acquisition`, `Tasneem/visualization`, `Mostafa/integration`.
+- **`Access is denied` / `The port is busy`:**
+  Close the Arduino IDE **Serial Monitor**, PuTTY, or any other terminal holding the COM port, then re-run `python python/main.py`.
+- **`No DATA records... non-DATA line(s) arrived (likely 'Target Router Not Found')`:**
+  Check that `targetSSID` in [`esp32_wifi_scanner.ino`](firmware/esp32_wifi_scanner/esp32_wifi_scanner.ino) matches your router's exact 2.4 GHz SSID (case-sensitive) and that the router's 2.4 GHz radio is turned on.
+- **`No serial ports detected`:**
+  Use a data-capable USB cable (not a charge-only cable) and verify the ESP32 appears under Windows **Device Manager → Ports (COM & LPT)**.
 
-## Final acceptance criteria
-1. ESP32 detects the target router's 2.4 GHz broadcast.
-2. ESP32 emits valid RSSI records over USB serial.
-3. Laptop parses the records.
-4. Readings are saved to timestamped CSV.
-5. Live graph displays readings.
-6. Empty-room and occupied/movement experiments are recorded and compared.
-7. Team documents findings and limitations without overstating detection reliability.
+---
+
+## Team Responsibilities & Ownership
+
+| Member | Role | Owned Paths | Detailed Spec |
+|---|---|---|---|
+| **Menna** | ESP32 Firmware Developer | [`firmware/esp32_wifi_scanner/`](firmware/esp32_wifi_scanner/) | [`docs/MEMBER_1_FIRMWARE.md`](docs/MEMBER_1_FIRMWARE.md) |
+| **Yousef** | Data Acquisition Developer | [`python/serial_reader.py`](python/serial_reader.py), [`python/data_logger.py`](python/data_logger.py) | [`docs/MEMBER_2_DATA_ACQUISITION.md`](docs/MEMBER_2_DATA_ACQUISITION.md) |
+| **Tasneem** | Signal Analysis & Visualization Developer | [`python/visualizer.py`](python/visualizer.py) | [`docs/MEMBER_3_ANALYSIS_VISUALIZATION.md`](docs/MEMBER_3_ANALYSIS_VISUALIZATION.md) |
+| **Mostafa** | Integration & Testing Lead | [`README.md`](README.md), [`python/main.py`](python/main.py), [`docs/`](docs/), [`tests/`](tests/) | [`docs/MEMBER_4_INTEGRATION_TESTING.md`](docs/MEMBER_4_INTEGRATION_TESTING.md) |
