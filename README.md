@@ -49,7 +49,8 @@ route4-wifi-presence-sensing/
 │   ├── main.py                                # Integrated CLI & live application entry point
 │   ├── serial_reader.py                       # USB serial reader & DATA contract parser
 │   ├── data_logger.py                         # Timestamped UTF-8-BOM CSV logger
-│   └── visualizer.py                          # BaselineTracker & live Matplotlib dashboard
+│   ├── visualizer.py                          # BaselineTracker & live Matplotlib dashboard
+│   └── radiation_pattern.py                   # Interactive 45° polar radiation pattern measurer
 │
 ├── data/
 │   ├── .gitkeep
@@ -64,7 +65,8 @@ route4-wifi-presence-sensing/
 └── tests/
     ├── README.md                              # Test documentation
     ├── test_data_acquisition.py               # Parser, serial reader & CSV logger unit tests
-    └── test_integration.py                    # End-to-end pipeline & visualizer tests
+    ├── test_integration.py                    # End-to-end pipeline & visualizer tests
+    └── test_radiation_pattern.py              # Interactive & headless radiation pattern tests
 ```
 
 ---
@@ -165,6 +167,30 @@ Each Python module can also be run independently for debugging:
 - **Serial inspection only:** `python python/serial_reader.py --port COM5 --count 10`
 - **Headless CSV logger only:** `python python/data_logger.py --port COM5 --label EMPTY --duration 30`
 - **Standalone UI demo:** `python python/visualizer.py`
+- **Interactive radiation pattern measurer:** `python python/radiation_pattern.py --simulate`
+
+---
+
+### Mode 3: Antenna Radiation Pattern Measurement (`22.5°` Steps + Symmetry Mirror)
+
+To measure and plot the real-world **Polar Radiation Pattern (in dBm)** by measuring **8 points** across the $0^\circ$–$157.5^\circ$ half-circle ($0^\circ, 22.5^\circ, 45^\circ, 67.5^\circ, 90^\circ, 112.5^\circ, 135^\circ, 157.5^\circ$) and automatically mirroring across the $0^\circ$–$180^\circ$ symmetry axis:
+
+```powershell
+# Test with simulated Monopole+Ground butterfly pattern:
+python python/radiation_pattern.py --simulate
+
+# Run with real ESP32 connected (auto-detects port, or pass --port COM5):
+python python/radiation_pattern.py --port COM5 --samples 10
+
+# Optional: full 360° manual sweep without mirroring (e.g. 45° steps):
+python python/radiation_pattern.py --port COM5 --no-mirror --step 45
+```
+
+**How it works:**
+1. Keep the router and ESP32 distance fixed, orient the receiver at **`0°`**, and click **`Capture 0° [Space]`** (or press `Space`/`Enter`) in the plot window.
+2. The app averages `10` live readings (~3.7 seconds), plots the measured point and its mirrored counterpart, and prompts you to rotate to **`22.5°`**.
+3. Repeat through **`157.5°`**. Use **`Undo Last [Backspace]`** anytime to re-measure an angle.
+4. Once all 8 angles are captured, it closes the full $360^\circ$ loop and automatically exports both `data/radiation_pattern_<TIMESTAMP>.csv` and `data/radiation_pattern_<TIMESTAMP>.png`.
 
 ---
 

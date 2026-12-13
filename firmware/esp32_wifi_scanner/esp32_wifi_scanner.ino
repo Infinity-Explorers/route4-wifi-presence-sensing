@@ -1,7 +1,7 @@
 #include <WiFi.h>
 
 // Set targetSSID to your 2.4 GHz router name (e.g. TE Data Wi-Fi SSID).
-const char* targetSSID = "LabRouter";
+const char* targetSSID = "TE-Data";
 
 // Optional: leave "" to match by SSID only, or set "AA:BB:CC:DD:EE:FF" to lock to one BSSID.
 const char* targetBSSID = "";
