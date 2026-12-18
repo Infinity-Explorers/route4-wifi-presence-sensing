@@ -27,10 +27,6 @@ venv/
 ENV/
 
 # Recorded data files (keep example CSV and .gitkeep)
-data/*.csv
-data/*.png
-!data/.gitkeep
-!data/example_session_simulated.csv
 
 # IDE & OS files
 .idea/

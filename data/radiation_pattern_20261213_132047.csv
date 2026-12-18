@@ -1,0 +1,16 @@
+﻿angle_deg,source,mean_rssi_dbm,std_db,min_rssi_dbm,max_rssi_dbm,num_samples,normalized_db,ssid,bssid,channel
+0,measured,-59.9,0.7,-61,-59,10,-25.8,LabRouter,AA:BB:CC:DD:EE:FF,6
+22.5,measured,-44.3,0.9,-46,-43,10,-10.2,LabRouter,AA:BB:CC:DD:EE:FF,6
+45,measured,-34.1,0.83,-35,-32,10,0.0,LabRouter,AA:BB:CC:DD:EE:FF,6
+67.5,measured,-36.9,0.7,-38,-36,10,-2.8,LabRouter,AA:BB:CC:DD:EE:FF,6
+90,measured,-41.1,1.22,-43,-39,10,-7.0,LabRouter,AA:BB:CC:DD:EE:FF,6
+112.5,measured,-45.4,1.02,-47,-44,10,-11.3,LabRouter,AA:BB:CC:DD:EE:FF,6
+135,measured,-44.3,0.9,-46,-43,10,-10.2,LabRouter,AA:BB:CC:DD:EE:FF,6
+157.5,measured,-50.5,1.12,-52,-49,10,-16.4,LabRouter,AA:BB:CC:DD:EE:FF,6
+202.5,mirrored,-50.5,1.12,-52,-49,10,-16.4,LabRouter,AA:BB:CC:DD:EE:FF,6
+225,mirrored,-44.3,0.9,-46,-43,10,-10.2,LabRouter,AA:BB:CC:DD:EE:FF,6
+247.5,mirrored,-45.4,1.02,-47,-44,10,-11.3,LabRouter,AA:BB:CC:DD:EE:FF,6
+270,mirrored,-41.1,1.22,-43,-39,10,-7.0,LabRouter,AA:BB:CC:DD:EE:FF,6
+292.5,mirrored,-36.9,0.7,-38,-36,10,-2.8,LabRouter,AA:BB:CC:DD:EE:FF,6
+315,mirrored,-34.1,0.83,-35,-32,10,0.0,LabRouter,AA:BB:CC:DD:EE:FF,6
+337.5,mirrored,-44.3,0.9,-46,-43,10,-10.2,LabRouter,AA:BB:CC:DD:EE:FF,6

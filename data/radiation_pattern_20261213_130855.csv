@@ -1,0 +1,9 @@
+﻿angle_deg,mean_rssi_dbm,std_db,min_rssi_dbm,max_rssi_dbm,num_samples,normalized_db,ssid,bssid,channel
+0,-59.9,1.14,-62,-58,10,-25.9,LabRouter,AA:BB:CC:DD:EE:FF,6
+45,-34.0,1.0,-35,-32,10,0.0,LabRouter,AA:BB:CC:DD:EE:FF,6
+90,-41.2,1.08,-43,-40,10,-7.2,LabRouter,AA:BB:CC:DD:EE:FF,6
+135,-44.6,1.2,-47,-43,10,-10.6,LabRouter,AA:BB:CC:DD:EE:FF,6
+180,-54.9,0.83,-56,-54,10,-20.9,LabRouter,AA:BB:CC:DD:EE:FF,6
+225,-46.1,1.37,-48,-43,10,-12.1,LabRouter,AA:BB:CC:DD:EE:FF,6
+270,-40.0,0.89,-41,-39,10,-6.0,LabRouter,AA:BB:CC:DD:EE:FF,6
+315,-35.9,1.04,-38,-34,10,-1.9,LabRouter,AA:BB:CC:DD:EE:FF,6
